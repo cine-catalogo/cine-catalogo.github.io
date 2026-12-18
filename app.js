@@ -405,7 +405,9 @@ async function openDetails(type, id) {
     // Onde assistir (Brasil)
     const br = d["watch/providers"]?.results?.BR;
     const sections = [
-      { key: "flatrate", label: "Streaming (incluso)" },
+      { key: "free", label: "🆓 Grátis" },
+      { key: "ads", label: "📺 Grátis com anúncios" },
+      { key: "flatrate", label: "Streaming (incluso na assinatura)" },
       { key: "rent", label: "Alugar" },
       { key: "buy", label: "Comprar" },
     ];
