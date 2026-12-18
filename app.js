@@ -56,6 +56,11 @@ const GRATIS_ROWS = [
   { title: "🚀 Ficção científica", q: `${IA_BASE} AND subject:"science fiction"`, sort: "downloads" },
   { title: "👻 Terror e suspense", q: `${IA_BASE} AND (subject:"horror" OR subject:"thriller")`, sort: "downloads" },
   { title: "😂 Comédias clássicas", q: `${IA_BASE} AND subject:"comedy"`, sort: "downloads" },
+  { title: "💥 Ação e aventura", q: `${IA_BASE} AND (subject:"action" OR subject:"adventure")`, sort: "downloads" },
+  { title: "🤠 Faroeste", q: `${IA_BASE} AND subject:"western"`, sort: "downloads" },
+  { title: "🎨 Animação clássica", q: `${IA_BASE} AND subject:"animation"`, sort: "downloads" },
+  { title: "💘 Romance", q: `${IA_BASE} AND subject:"romance"`, sort: "downloads" },
+  { title: "🎵 Musicais", q: `${IA_BASE} AND subject:"musical"`, sort: "downloads" },
 ];
 
 async function iaSearch(q, rows = 60) {
