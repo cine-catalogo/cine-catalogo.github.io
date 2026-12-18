@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CineCatálogo — Filmes, Séries e Animes</title>
+  <meta name="description" content="Catálogo de filmes, séries e animes com pôsteres, sinopses, trailers e onde assistir legalmente.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="logo">🎬 Cine<span>Catálogo</span></div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="filmes">🎥 Filmes</button>
+      <button class="tab" data-tab="series">📺 Séries</button>
+      <button class="tab" data-tab="animes">🌀 Animes</button>
+    </nav>
+    <div class="searchbox">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="searchInput" type="search" placeholder="Buscar filmes, séries..." autocomplete="off">
+    </div>
+    <button id="btnConfig" class="btn-config" title="Configurar chave de API">⚙️</button>
+  </header>
+
+  <main id="main">
+    <!-- conteúdo renderizado via JS -->
+  </main>
+
+  <footer class="footer">
+    <p>🎬 <strong>CineCatálogo</strong> — catálogo informativo. Não hospedamos nem transmitimos conteúdo.</p>
+    <p>Dados e imagens fornecidos por <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>.
+       Os links de "Onde assistir" levam às plataformas oficiais de streaming.
+       Este site usa o <a href="https://developer.themoviedb.org/docs/application-terms-of-use" target="_blank" rel="noopener">API do TMDB</a>.</p>
+  </footer>
+
+  <!-- Modal de detalhes -->
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card" id="modalCard"></div>
+  </div>
+
+  <!-- Overlay de configuração da chave -->
+  <div id="keyOverlay" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-key></div>
+    <div class="modal-card key-card">
+      <button class="modal-close" data-close-key>✕</button>
+      <h2>🔑 Chave de API do TMDB</h2>
+      <p class="key-steps">
+        O site usa a API oficial e gratuita do <strong>TMDB</strong> (The Movie Database). Para ativá-lo:
+      </p>
+      <ol class="key-steps">
+        <li>Crie uma conta grátis em <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">themoviedb.org/signup</a></li>
+        <li>Acesse <strong>Configurações → API</strong> (ou <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">clique aqui</a>) e aceite os termos</li>
+        <li>Copie a <strong>API Key (v3)</strong> ou o <strong>Read Access Token (v4)</strong></li>
+        <li>Cole abaixo e clique em Salvar</li>
+      </ol>
+      <input id="keyInput" type="text" placeholder="Cole sua chave aqui (ex: 8f2a...c91 ou eyJhbGci...)" spellcheck="false">
+      <p id="keyError" class="key-error hidden">❌ Chave inválida ou sem permissão. Verifique e tente novamente.</p>
+      <div class="key-actions">
+        <button id="btnSaveKey" class="btn-primary">💾 Salvar e começar</button>
+        <button id="btnCloseKey" class="btn-ghost">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
