@@ -142,10 +142,6 @@ a { color: #6ea8fe; }
   color: var(--gold); font-size: .78rem; font-weight: 700;
   padding: 3px 8px; border-radius: 999px;
 }
-.card-badge.free {
-  color: #6ef5a1;
-  box-shadow: 0 0 12px rgba(110, 245, 161, .25);
-}
 
 .row-sub { font-size: .75rem; color: var(--muted); font-weight: 400; }
 .card-type {

@@ -17,182 +17,53 @@ const GENRES = {
   10765: "Sci-Fi & Fantasia", 10766: "Novela", 10767: "Talk Show", 10768: "Guerra & Política",
 };
 
-// ===== Fileiras por aba =====
+// ===== Fileiras por aba (somente títulos de 2005 em diante) =====
+const MIN_DATE = "2005-01-01";
+
 const ROWS = {
   filmes: [
     { title: "🔥 Em alta esta semana", path: "/trending/movie/week", type: "movie" },
-    { title: "⭐ Populares", path: "/movie/popular", type: "movie" },
-    { title: "🏆 Mais bem avaliados", path: "/movie/top_rated", type: "movie" },
+    {
+      title: "⭐ Populares", path: "/discover/movie", type: "movie",
+      params: { sort_by: "popularity.desc", "primary_release_date.gte": MIN_DATE },
+    },
+    {
+      title: "🏆 Mais bem avaliados", path: "/discover/movie", type: "movie",
+      params: { sort_by: "vote_average.desc", "vote_count.gte": "300", "primary_release_date.gte": MIN_DATE },
+    },
     { title: "🎬 Próximos lançamentos", path: "/movie/upcoming", type: "movie" },
   ],
   series: [
     { title: "🔥 Em alta esta semana", path: "/trending/tv/week", type: "tv" },
-    { title: "⭐ Populares", path: "/tv/popular", type: "tv" },
-    { title: "🏆 Mais bem avaliados", path: "/tv/top_rated", type: "tv" },
+    {
+      title: "⭐ Populares", path: "/discover/tv", type: "tv",
+      params: { sort_by: "popularity.desc", "first_air_date.gte": MIN_DATE },
+    },
+    {
+      title: "🏆 Mais bem avaliados", path: "/discover/tv", type: "tv",
+      params: { sort_by: "vote_average.desc", "vote_count.gte": "300", "first_air_date.gte": MIN_DATE },
+    },
   ],
   animes: [
     {
       title: "🇯🇵 Filmes de anime populares", path: "/discover/movie", type: "movie",
-      params: { with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc", "vote_count.gte": "30" },
+      params: { with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc", "vote_count.gte": "30", "primary_release_date.gte": MIN_DATE },
     },
     {
       title: "📺 Séries de anime", path: "/discover/tv", type: "tv",
-      params: { with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc" },
+      params: { with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc", "first_air_date.gte": MIN_DATE },
     },
     {
       title: "🏆 Animes mais bem avaliados", path: "/discover/movie", type: "movie",
-      params: { with_genres: "16", with_original_language: "ja", sort_by: "vote_average.desc", "vote_count.gte": "500" },
+      params: { with_genres: "16", with_original_language: "ja", sort_by: "vote_average.desc", "vote_count.gte": "500", "primary_release_date.gte": MIN_DATE },
     },
   ],
 };
 
-// ===== Internet Archive — filmes grátis (acervo aberto / domínio público) =====
-const IA_BASE = "collection:feature_films AND mediatype:(movies)";
-const IA_FIELDS = ["identifier", "title", "year", "downloads", "addeddate", "avg_rating", "num_reviews", "creator"];
-
-const GRATIS_ROWS = [
-  { title: "🔥 Clássicos mais populares", q: IA_BASE, sort: "downloads" },
-  { title: "🆕 Adicionados recentemente", q: IA_BASE, sort: "addeddate" },
-  { title: "🚀 Ficção científica", q: `${IA_BASE} AND subject:"science fiction"`, sort: "downloads" },
-  { title: "👻 Terror e suspense", q: `${IA_BASE} AND (subject:"horror" OR subject:"thriller")`, sort: "downloads" },
-  { title: "😂 Comédias clássicas", q: `${IA_BASE} AND subject:"comedy"`, sort: "downloads" },
-  { title: "💥 Ação e aventura", q: `${IA_BASE} AND (subject:"action" OR subject:"adventure")`, sort: "downloads" },
-  { title: "🤠 Faroeste", q: `${IA_BASE} AND subject:"western"`, sort: "downloads" },
-  { title: "🎨 Animação clássica", q: `${IA_BASE} AND subject:"animation"`, sort: "downloads" },
-  { title: "💘 Romance", q: `${IA_BASE} AND subject:"romance"`, sort: "downloads" },
-  { title: "🎵 Musicais", q: `${IA_BASE} AND subject:"musical"`, sort: "downloads" },
-];
-
-async function iaSearch(q, rows = 60) {
-  const url = new URL("https://archive.org/advancedsearch.php");
-  url.searchParams.set("q", q);
-  IA_FIELDS.forEach((f) => url.searchParams.append("fl[]", f));
-  url.searchParams.set("rows", String(rows));
-  url.searchParams.set("page", "1");
-  url.searchParams.set("output", "json");
-  const res = await fetch(url.toString());
-  if (!res.ok) throw new Error("Falha ao consultar o Internet Archive");
-  const data = await res.json();
-  return (data.response?.docs || []).filter((d) => d.identifier && d.title);
-}
-
-function formatCount(n) {
-  n = Number(n) || 0;
-  if (n >= 1e6) return (n / 1e6).toFixed(1).replace(".", ",") + " mi";
-  if (n >= 1e3) return (n / 1e3).toFixed(1).replace(".", ",") + " mil";
-  return String(n);
-}
-
-function iaCardHTML(item) {
-  const thumb = `https://archive.org/services/img/${encodeURIComponent(item.identifier)}`;
-  return `
-    <div class="card" data-type="ia" data-id="${esc(item.identifier)}" title="${esc(item.title)}">
-      <img class="card-poster" src="${thumb}" alt="Pôster de ${esc(item.title)}" loading="lazy"
-           onerror="this.outerHTML='<div class=card-fallback>🎞️</div>'">
-      <span class="card-badge free">▶ GRÁTIS</span>
-      <span class="card-type">Clássico</span>
-      <div class="card-info">
-        <div class="card-title">${esc(item.title)}</div>
-        <div class="card-meta">${item.year ? item.year + " · " : ""}⬇ ${formatCount(item.downloads)}</div>
-      </div>
-    </div>`;
-}
-
-async function renderGratis() {
-  const rid = ++state.requestId;
-  state.tab = "gratis";
-  $search.value = "";
-  $main.innerHTML = GRATIS_ROWS.map((r) => `
-    <section class="row" data-iarow="${esc(r.title)}">
-      <h2 class="row-title">${esc(r.title)} <span class="row-sub">· Internet Archive</span></h2>
-      <div class="row-scroller">${skeletonRowHTML()}</div>
-    </section>`).join("");
-
-  GRATIS_ROWS.forEach(async (row) => {
-    const section = $main.querySelector(`[data-iarow="${CSS.escape(row.title)}"]`);
-    const scroller = section?.querySelector(".row-scroller");
-    if (!scroller) return;
-    try {
-      let items = await iaSearch(row.q);
-      if (rid !== state.requestId) return;
-      items.sort((a, b) => (Number(b[row.sort]) || 0) - (Number(a[row.sort]) || 0));
-      items = items.slice(0, 20);
-      scroller.innerHTML = items.length
-        ? items.map(iaCardHTML).join("")
-        : `<p style="color:var(--muted);padding:20px">Nada encontrado.</p>`;
-    } catch (err) {
-      if (rid !== state.requestId) return;
-      scroller.innerHTML = `<div class="state" style="padding:30px"><div class="big">⚠️</div><p>${esc(err.message)}</p></div>`;
-    }
-  });
-}
-
-async function renderGratisSearch(query) {
-  const rid = ++state.requestId;
-  // sanitiza para a sintaxe de busca do Archive (Lucene)
-  const safe = query.replace(/[+\-&|!(){}[\]^"~*?:\\/]/g, " ").trim();
-  if (!safe) return renderGratis();
-  $main.innerHTML = `
-    <section class="row">
-      <h2 class="row-title">🔍 Filmes grátis para "${esc(query)}"</h2>
-      <div class="grid">${skeletonRowHTML(12)}</div>
-    </section>`;
-  try {
-    let items = await iaSearch(`${IA_BASE} AND (${safe})`, 60);
-    if (rid !== state.requestId) return;
-    items.sort((a, b) => (Number(b.downloads) || 0) - (Number(a.downloads) || 0));
-    const grid = $main.querySelector(".grid");
-    grid.innerHTML = items.length
-      ? items.map(iaCardHTML).join("")
-      : `<div class="state" style="grid-column:1/-1"><div class="big">🤷</div><h3>Nada encontrado</h3><p>Tente outros termos de busca.</p></div>`;
-  } catch (err) {
-    if (rid !== state.requestId) return;
-    $main.querySelector(".grid").innerHTML = `<div class="state" style="grid-column:1/-1"><div class="big">⚠️</div><p>${esc(err.message)}</p></div>`;
-  }
-}
-
-async function openIADetails(identifier) {
-  $modal.classList.remove("hidden");
-  document.body.style.overflow = "hidden";
-  $modalCard.innerHTML = `<div class="modal-loading"><span class="spin">🎞️</span><p>Carregando player...</p></div>`;
-  try {
-    const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`);
-    if (!res.ok) throw new Error("Filme não encontrado no Internet Archive");
-    const meta = await res.json();
-    const m = meta.metadata || {};
-    const title = m.title || identifier;
-    const desc = String(m.description || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-    const subjects = (Array.isArray(m.subject) ? m.subject : m.subject ? [m.subject] : []).map(String);
-    const creator = Array.isArray(m.creator) ? m.creator.join(", ") : m.creator;
-
-    $modalCard.innerHTML = `
-      <button class="modal-close" data-close>✕</button>
-      <div class="modal-hero" style="background-image:url('https://archive.org/services/img/${esc(identifier)}')"></div>
-      <div class="modal-body">
-        <h2 class="modal-title">${esc(title)}</h2>
-        <div class="modal-meta">
-          <span class="pill gold">▶ Grátis e legal</span>
-          ${m.year ? `<span class="pill">📅 ${esc(String(m.year))}</span>` : ""}
-          ${creator ? `<span class="pill">🎬 ${esc(creator)}</span>` : ""}
-          ${subjects.slice(0, 4).map((s) => `<span class="pill red">${esc(s.slice(0, 30))}</span>`).join("")}
-        </div>
-        <h3>Player oficial (Internet Archive)</h3>
-        <div class="trailer-wrap">
-          <iframe src="https://archive.org/embed/${esc(identifier)}" title="${esc(title)}"
-                  allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>
-        </div>
-        ${desc ? `<p class="modal-overview" style="margin-top:18px">${esc(desc.slice(0, 600))}${desc.length > 600 ? "…" : ""}</p>` : ""}
-        <div class="providers" style="margin-top:16px">
-          <a class="provider" href="https://archive.org/details/${esc(identifier)}" target="_blank" rel="noopener">
-            📼 <span><span class="p-name">Abrir no Internet Archive</span><br><span class="p-type">Ficha completa e download →</span></span>
-          </a>
-        </div>
-        <p class="no-trailer" style="margin-top:12px">Filme fornecido pelo acervo aberto do <a href="https://archive.org" target="_blank" rel="noopener">Internet Archive</a>. O player é incorporado diretamente do Archive.</p>
-      </div>`;
-  } catch (err) {
-    $modalCard.innerHTML = `<button class="modal-close" data-close>✕</button>
-      <div class="modal-loading"><div style="font-size:2.6rem">⚠️</div><p>${esc(err.message)}</p></div>`;
-  }
+// Filtro de segurança: só exibe itens lançados/estreados a partir de 2005
+function isFromMinDate(item) {
+  const d = item.release_date || item.first_air_date;
+  return !!d && d >= MIN_DATE;
 }
 
 // ===== Estado =====
@@ -302,7 +173,7 @@ async function renderTab(tab) {
     try {
       const data = await api(row.path, row.params || {});
       if (rid !== state.requestId) return; // aba mudou enquanto carregava
-      const items = (data.results || []).filter((x) => x.poster_path || x.backdrop_path).slice(0, 24);
+      const items = (data.results || []).filter((x) => (x.poster_path || x.backdrop_path) && isFromMinDate(x)).slice(0, 24);
       items.forEach((it) => (it._type = row.type));
       scroller.innerHTML = items.length
         ? items.map((it) => cardHTML(it, row.type)).join("")
@@ -365,7 +236,7 @@ async function renderSearch(query) {
   const rid = ++state.requestId;
   $main.innerHTML = `
     <section class="row">
-      <h2 class="row-title">🔍 Resultados para "${esc(query)}"</h2>
+      <h2 class="row-title">🔍 Resultados para "${esc(query)}" <span class="row-sub">· apenas 2005 em diante</span></h2>
       <div class="grid">${Array.from({ length: 12 }, () =>
         `<div class="skel"><div class="sk-img"></div><div class="sk-line"></div><div class="sk-line short"></div></div>`).join("")}</div>
     </section>`;
@@ -373,11 +244,11 @@ async function renderSearch(query) {
   try {
     const data = await api("/search/multi", { query, include_adult: "false", page: 1 });
     if (rid !== state.requestId) return;
-    const items = (data.results || []).filter((x) => (x.media_type === "movie" || x.media_type === "tv") && (x.poster_path || x.backdrop_path));
+    const items = (data.results || []).filter((x) => (x.media_type === "movie" || x.media_type === "tv") && (x.poster_path || x.backdrop_path) && isFromMinDate(x));
     const grid = $main.querySelector(".grid");
     grid.innerHTML = items.length
       ? items.map((it) => cardHTML(it, it.media_type)).join("")
-      : `<div class="state" style="grid-column:1/-1"><div class="big">🤷</div><h3>Nada encontrado</h3><p>Tente outros termos de busca.</p></div>`;
+      : `<div class="state" style="grid-column:1/-1"><div class="big">🤷</div><h3>Nada encontrado</h3><p>Tente outros termos (apenas títulos de 2005 em diante).</p></div>`;
   } catch (err) {
     if (rid !== state.requestId) return;
     handleError(err, $main.querySelector(".grid"));
@@ -504,18 +375,12 @@ document.getElementById("tabs").addEventListener("click", (e) => {
   if (!btn) return;
   document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
   btn.classList.add("active");
-  if (btn.dataset.tab === "gratis") renderGratis();
-  else renderTab(btn.dataset.tab);
+  renderTab(btn.dataset.tab);
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
 $search.addEventListener("input", debounce(() => {
   const q = $search.value.trim();
-  if (state.tab === "gratis") {
-    if (q.length >= 2) renderGratisSearch(q);
-    else renderGratis();
-    return;
-  }
   if (q.length >= 2) renderSearch(q);
   else if (q.length === 0) renderTab(state.tab);
 }, 450));
@@ -528,8 +393,7 @@ $main.addEventListener("click", (e) => {
   if (!card) return;
   const type = card.dataset.type || card.closest(".card")?.dataset.type;
   const id = card.dataset.id || card.closest(".card")?.dataset.id;
-  if (type === "ia" && id) openIADetails(id);
-  else if (type && id) openDetails(type, id);
+  if (type && id) openDetails(type, id);
 });
 
 // Fechar modal
@@ -567,9 +431,8 @@ if (!getKey()) {
     <div class="state">
       <div class="big">🎬</div>
       <h3>Bem-vindo ao CineCatálogo</h3>
-      <p>Catálogo de filmes, séries e animes com dados do TMDB.<br>Configure sua chave de API gratuita para começar.</p>
+      <p>Catálogo de filmes, séries e animes (2005 em diante) com dados do TMDB.<br>Configure sua chave de API gratuita para começar.</p>
       <button data-open-key>🔑 Configurar chave de API</button>
-      <p style="margin-top:14px">💡 Dica: a aba <strong>▶ Assistir Grátis</strong> funciona sem chave —<br>filmes clássicos do Internet Archive tocando dentro do site.</p>
     </div>`;
   openKeyOverlay();
 } else {
