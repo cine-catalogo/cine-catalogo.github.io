@@ -233,7 +233,7 @@ function esc(s) {
 }
 
 function posterUrl(item, size = "w342") {
-  return item.poster_path ? IMG + size + item.poster_path : null;
+  return item.poster_path ? IMG + "/" + size + item.poster_path : null;
 }
 
 function yearOf(item) {
@@ -320,7 +320,7 @@ function renderHero(item) {
   hero.className = "hero";
   const rating = ratingOf(item);
   hero.innerHTML = `
-    <div class="hero-bg" style="background-image:url('${IMG}w1280${esc(item.backdrop_path)}')"></div>
+    <div class="hero-bg" style="background-image:url('${IMG}/w1280${esc(item.backdrop_path)}')"></div>
     <div class="hero-content">
       <div class="hero-kicker">🔥 Destaque</div>
       <h1 class="hero-title">${esc(item.title || item.name)}</h1>
@@ -418,7 +418,7 @@ async function openDetails(type, id) {
         for (const p of list.slice(0, 6)) {
           providersHTML += `
             <a class="provider" href="${esc(br.link || "#")}" target="_blank" rel="noopener">
-              ${p.logo_path ? `<img src="${IMG}w92${esc(p.logo_path)}" alt="${esc(p.provider_name)}" onerror="this.style.display='none'">` : ""}
+              ${p.logo_path ? `<img src="${IMG}/w92${esc(p.logo_path)}" alt="${esc(p.provider_name)}" onerror="this.style.display='none'">` : ""}
               <span><span class="p-name">${esc(p.provider_name)}</span><br><span class="p-type">Ver na plataforma →</span></span>
             </a>`;
         }
@@ -431,7 +431,7 @@ async function openDetails(type, id) {
 
     $modalCard.innerHTML = `
       <button class="modal-close" data-close>✕</button>
-      <div class="modal-hero" style="background-image:url('${IMG}${d.backdrop_path ? "w1280" + esc(d.backdrop_path) : "w780" + esc(d.poster_path || "")}')"></div>
+      <div class="modal-hero" style="background-image:url('${IMG}/${d.backdrop_path ? "w1280" + esc(d.backdrop_path) : "w780" + esc(d.poster_path || "")}')"></div>
       <div class="modal-body">
         <h2 class="modal-title">${esc(title)} ${year ? `<span style="color:var(--muted);font-weight:400">(${year})</span>` : ""}</h2>
         ${d.tagline ? `<p class="modal-tagline">"${esc(d.tagline)}"</p>` : ""}
@@ -450,7 +450,7 @@ async function openDetails(type, id) {
             ${cast.map((c) => `
               <div class="cast-item">
                 ${c.profile_path
-                  ? `<img src="${IMG}w185${esc(c.profile_path)}" alt="${esc(c.name)}" loading="lazy" onerror="this.outerHTML='<div class=cast-ph>👤</div>'">`
+                  ? `<img src="${IMG}/w185${esc(c.profile_path)}" alt="${esc(c.name)}" loading="lazy" onerror="this.outerHTML='<div class=cast-ph>👤</div>'">`
                   : `<div class="cast-ph">👤</div>`}
                 <div class="cast-name">${esc(c.name)}</div>
                 <div class="cast-char">${esc(c.character || "")}</div>
