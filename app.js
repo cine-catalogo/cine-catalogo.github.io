@@ -46,6 +46,150 @@ const ROWS = {
   ],
 };
 
+// ===== Internet Archive — filmes grátis (acervo aberto / domínio público) =====
+const IA_BASE = "collection:feature_films AND mediatype:(movies)";
+const IA_FIELDS = ["identifier", "title", "year", "downloads", "addeddate", "avg_rating", "num_reviews", "creator"];
+
+const GRATIS_ROWS = [
+  { title: "🔥 Clássicos mais populares", q: IA_BASE, sort: "downloads" },
+  { title: "🆕 Adicionados recentemente", q: IA_BASE, sort: "addeddate" },
+  { title: "🚀 Ficção científica", q: `${IA_BASE} AND subject:"science fiction"`, sort: "downloads" },
+  { title: "👻 Terror e suspense", q: `${IA_BASE} AND (subject:"horror" OR subject:"thriller")`, sort: "downloads" },
+  { title: "😂 Comédias clássicas", q: `${IA_BASE} AND subject:"comedy"`, sort: "downloads" },
+];
+
+async function iaSearch(q, rows = 60) {
+  const url = new URL("https://archive.org/advancedsearch.php");
+  url.searchParams.set("q", q);
+  IA_FIELDS.forEach((f) => url.searchParams.append("fl[]", f));
+  url.searchParams.set("rows", String(rows));
+  url.searchParams.set("page", "1");
+  url.searchParams.set("output", "json");
+  const res = await fetch(url.toString());
+  if (!res.ok) throw new Error("Falha ao consultar o Internet Archive");
+  const data = await res.json();
+  return (data.response?.docs || []).filter((d) => d.identifier && d.title);
+}
+
+function formatCount(n) {
+  n = Number(n) || 0;
+  if (n >= 1e6) return (n / 1e6).toFixed(1).replace(".", ",") + " mi";
+  if (n >= 1e3) return (n / 1e3).toFixed(1).replace(".", ",") + " mil";
+  return String(n);
+}
+
+function iaCardHTML(item) {
+  const thumb = `https://archive.org/services/img/${encodeURIComponent(item.identifier)}`;
+  return `
+    <div class="card" data-type="ia" data-id="${esc(item.identifier)}" title="${esc(item.title)}">
+      <img class="card-poster" src="${thumb}" alt="Pôster de ${esc(item.title)}" loading="lazy"
+           onerror="this.outerHTML='<div class=card-fallback>🎞️</div>'">
+      <span class="card-badge free">▶ GRÁTIS</span>
+      <span class="card-type">Clássico</span>
+      <div class="card-info">
+        <div class="card-title">${esc(item.title)}</div>
+        <div class="card-meta">${item.year ? item.year + " · " : ""}⬇ ${formatCount(item.downloads)}</div>
+      </div>
+    </div>`;
+}
+
+async function renderGratis() {
+  const rid = ++state.requestId;
+  state.tab = "gratis";
+  $search.value = "";
+  $main.innerHTML = GRATIS_ROWS.map((r) => `
+    <section class="row" data-iarow="${esc(r.title)}">
+      <h2 class="row-title">${esc(r.title)} <span class="row-sub">· Internet Archive</span></h2>
+      <div class="row-scroller">${skeletonRowHTML()}</div>
+    </section>`).join("");
+
+  GRATIS_ROWS.forEach(async (row) => {
+    const section = $main.querySelector(`[data-iarow="${CSS.escape(row.title)}"]`);
+    const scroller = section?.querySelector(".row-scroller");
+    if (!scroller) return;
+    try {
+      let items = await iaSearch(row.q);
+      if (rid !== state.requestId) return;
+      items.sort((a, b) => (Number(b[row.sort]) || 0) - (Number(a[row.sort]) || 0));
+      items = items.slice(0, 20);
+      scroller.innerHTML = items.length
+        ? items.map(iaCardHTML).join("")
+        : `<p style="color:var(--muted);padding:20px">Nada encontrado.</p>`;
+    } catch (err) {
+      if (rid !== state.requestId) return;
+      scroller.innerHTML = `<div class="state" style="padding:30px"><div class="big">⚠️</div><p>${esc(err.message)}</p></div>`;
+    }
+  });
+}
+
+async function renderGratisSearch(query) {
+  const rid = ++state.requestId;
+  // sanitiza para a sintaxe de busca do Archive (Lucene)
+  const safe = query.replace(/[+\-&|!(){}[\]^"~*?:\\/]/g, " ").trim();
+  if (!safe) return renderGratis();
+  $main.innerHTML = `
+    <section class="row">
+      <h2 class="row-title">🔍 Filmes grátis para "${esc(query)}"</h2>
+      <div class="grid">${skeletonRowHTML(12)}</div>
+    </section>`;
+  try {
+    let items = await iaSearch(`${IA_BASE} AND (${safe})`, 60);
+    if (rid !== state.requestId) return;
+    items.sort((a, b) => (Number(b.downloads) || 0) - (Number(a.downloads) || 0));
+    const grid = $main.querySelector(".grid");
+    grid.innerHTML = items.length
+      ? items.map(iaCardHTML).join("")
+      : `<div class="state" style="grid-column:1/-1"><div class="big">🤷</div><h3>Nada encontrado</h3><p>Tente outros termos de busca.</p></div>`;
+  } catch (err) {
+    if (rid !== state.requestId) return;
+    $main.querySelector(".grid").innerHTML = `<div class="state" style="grid-column:1/-1"><div class="big">⚠️</div><p>${esc(err.message)}</p></div>`;
+  }
+}
+
+async function openIADetails(identifier) {
+  $modal.classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+  $modalCard.innerHTML = `<div class="modal-loading"><span class="spin">🎞️</span><p>Carregando player...</p></div>`;
+  try {
+    const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`);
+    if (!res.ok) throw new Error("Filme não encontrado no Internet Archive");
+    const meta = await res.json();
+    const m = meta.metadata || {};
+    const title = m.title || identifier;
+    const desc = String(m.description || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    const subjects = (Array.isArray(m.subject) ? m.subject : m.subject ? [m.subject] : []).map(String);
+    const creator = Array.isArray(m.creator) ? m.creator.join(", ") : m.creator;
+
+    $modalCard.innerHTML = `
+      <button class="modal-close" data-close>✕</button>
+      <div class="modal-hero" style="background-image:url('https://archive.org/services/img/${esc(identifier)}')"></div>
+      <div class="modal-body">
+        <h2 class="modal-title">${esc(title)}</h2>
+        <div class="modal-meta">
+          <span class="pill gold">▶ Grátis e legal</span>
+          ${m.year ? `<span class="pill">📅 ${esc(String(m.year))}</span>` : ""}
+          ${creator ? `<span class="pill">🎬 ${esc(creator)}</span>` : ""}
+          ${subjects.slice(0, 4).map((s) => `<span class="pill red">${esc(s.slice(0, 30))}</span>`).join("")}
+        </div>
+        <h3>Player oficial (Internet Archive)</h3>
+        <div class="trailer-wrap">
+          <iframe src="https://archive.org/embed/${esc(identifier)}" title="${esc(title)}"
+                  allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+        </div>
+        ${desc ? `<p class="modal-overview" style="margin-top:18px">${esc(desc.slice(0, 600))}${desc.length > 600 ? "…" : ""}</p>` : ""}
+        <div class="providers" style="margin-top:16px">
+          <a class="provider" href="https://archive.org/details/${esc(identifier)}" target="_blank" rel="noopener">
+            📼 <span><span class="p-name">Abrir no Internet Archive</span><br><span class="p-type">Ficha completa e download →</span></span>
+          </a>
+        </div>
+        <p class="no-trailer" style="margin-top:12px">Filme fornecido pelo acervo aberto do <a href="https://archive.org" target="_blank" rel="noopener">Internet Archive</a>. O player é incorporado diretamente do Archive.</p>
+      </div>`;
+  } catch (err) {
+    $modalCard.innerHTML = `<button class="modal-close" data-close>✕</button>
+      <div class="modal-loading"><div style="font-size:2.6rem">⚠️</div><p>${esc(err.message)}</p></div>`;
+  }
+}
+
 // ===== Estado =====
 const state = { tab: "filmes", requestId: 0 };
 
@@ -353,12 +497,18 @@ document.getElementById("tabs").addEventListener("click", (e) => {
   if (!btn) return;
   document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
   btn.classList.add("active");
-  renderTab(btn.dataset.tab);
+  if (btn.dataset.tab === "gratis") renderGratis();
+  else renderTab(btn.dataset.tab);
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
 $search.addEventListener("input", debounce(() => {
   const q = $search.value.trim();
+  if (state.tab === "gratis") {
+    if (q.length >= 2) renderGratisSearch(q);
+    else renderGratis();
+    return;
+  }
   if (q.length >= 2) renderSearch(q);
   else if (q.length === 0) renderTab(state.tab);
 }, 450));
@@ -371,7 +521,8 @@ $main.addEventListener("click", (e) => {
   if (!card) return;
   const type = card.dataset.type || card.closest(".card")?.dataset.type;
   const id = card.dataset.id || card.closest(".card")?.dataset.id;
-  if (type && id) openDetails(type, id);
+  if (type === "ia" && id) openIADetails(id);
+  else if (type && id) openDetails(type, id);
 });
 
 // Fechar modal
@@ -411,6 +562,7 @@ if (!getKey()) {
       <h3>Bem-vindo ao CineCatálogo</h3>
       <p>Catálogo de filmes, séries e animes com dados do TMDB.<br>Configure sua chave de API gratuita para começar.</p>
       <button data-open-key>🔑 Configurar chave de API</button>
+      <p style="margin-top:14px">💡 Dica: a aba <strong>▶ Assistir Grátis</strong> funciona sem chave —<br>filmes clássicos do Internet Archive tocando dentro do site.</p>
     </div>`;
   openKeyOverlay();
 } else {
